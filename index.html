@@ -289,6 +289,8 @@ body.fs-l{--evfs:13px}
 .bdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#E9742B;margin-left:6px}
 .dlg hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 .dlg .muted{margin:0}
+.ev.wk{background:color-mix(in srgb,var(--c) 18%,var(--surface));border-left:3px solid var(--c);border-style:solid;box-shadow:inset 0 0 0 1px var(--c),0 0 0 1px var(--surface)}
+.ev.wk .t{font-size:11px;color:var(--muted)}
 .ev.cx{opacity:.7}
 .ev.cx b{opacity:.75}
 .ev.cx::after{content:"";position:absolute;left:-6%;right:-6%;top:50%;height:2px;background:var(--ink);opacity:.75;transform:rotate(-11deg);pointer-events:none}
@@ -791,7 +793,7 @@ var HINTS={
 var NAMES={webuntis:'WebUntis',iserv:'IServ',google:'Google',icloud:'iCloud',ics:'Kalender',local:'Meine Termine',stundenplan:'Stundenplan'};
 var DEFCOL={webuntis:'#2F6FED',iserv:'#2E9E5B',google:'#D64550',icloud:'#8B5CF6',ics:'#E9742B'};
 var LS='lehrerkalender-v1';
-var APP_VERSION='2026-12-08 21:02';
+var APP_VERSION='2026-12-08 21:21';
 var S={reg:[],changes:{},shield:{idle:60,onReturn:false},trips:[],abs:[],encBackup:false,ob:{hide:false,goal:false},raster:false,tt:null,hidden:{},cancelled:{},hEnd:20,lastBackup:null,n:5,sources:[],anchor:new Date(),work:{entries:[],running:null,soll:41,autoUnt:true,cats:null},wAnchor:new Date(),tab:'cal'};
 var uid=0,lastH1=20,evEdit=null,reTarget=null;
 
@@ -947,8 +949,16 @@ function dayData(date,seen){
       }
     });
   });
+  /* Nachgetragene/erfasste Arbeitszeit (manuell oder per Timer) in Magenta */
+  S.work.entries.forEach(function(w){
+    if(w.reg||!(w.start<de&&w.end>ds))return;
+    var c=catOf(w.cat);
+    timed.push({e:{id:w.id,title:c.name+(w.note?': '+w.note:''),start:w.start,end:w.end},src:{id:'__wk',color:WKCOL},wk:true,
+      s:Math.round((Math.max(w.start,ds)-ds)/60000),en:Math.round((Math.min(w.end,de)-ds)/60000)});
+  });
   return {all:all,timed:timed};
 }
+var WKCOL='#D4189A';
 function layoutDay(list){
   list.sort(function(a,b){return a.s-b.s||b.en-a.en});
   var cluster=[],end=0;
@@ -999,6 +1009,7 @@ function render(){
 
   // Daten
   dupes=0;var seen={},data=days.map(function(d){return dayData(d,seen)});
+  if(data.some(function(dd){return dd.timed.some(function(t){return t.wk})}))$('legend').insertAdjacentHTML('beforeend','<span><i class="dot" style="--c:'+WKCOL+'"></i>Arbeitszeit</span>');
   var minM=420,maxM=(S.hEnd||20)*60;
   data.forEach(function(dd){dd.timed.forEach(function(t){minM=Math.min(minM,t.s);maxM=Math.max(maxM,t.en)})});
   var h0=Math.max(0,Math.floor(minM/60)),h1=Math.min(24,Math.ceil(maxM/60));
@@ -1029,6 +1040,7 @@ function render(){
       var top=(it.s/60-h0)*HOUR,ht=Math.max(18,(it.en-it.s)/60*HOUR-2);
       var w=100/it.cols,l=it.col*w;
       var showTime=ht>=34, showLoc=ht>=48&&it.e.loc;
+      if(it.wk)return '<button class="ev wk'+(ht<34?' short':'')+'" style="--c:'+WKCOL+';top:'+top+'px;height:'+ht+'px;left:calc('+l+'% + 1px);width:calc('+w+'% - 2px)" data-wk="'+it.e.id+'" aria-label="Arbeitszeit: '+esc(it.e.title)+'"><b>'+esc(it.e.title)+'</b>'+(showTime?'<span class="t">'+hm(it.e.start)+'–'+hm(it.e.end)+'</span>':'')+'</button>';
       return '<button class="ev'+(it.e.done?' done':'')+(isCx(it.src,it.e)?' cx':'')+(it.e.chg?' chg':'')+(ht<34?' short':'')+'" style="--c:'+(it.e.color||it.src.color)+';top:'+top+'px;height:'+ht+'px;left:calc('+l+'% + 1px);width:calc('+w+'% - 2px)" data-ev="'+it.e.id+'" data-src="'+it.src.id+'" data-od="'+(it.e.od||'')+'"><b>'+esc(it.e.title)+'</b>'+(it.e.chg&&ht>=34?'<em class="chgl">'+chgShort(it.e.chg).map(esc).join('<br>')+'</em>':'')+(showTime?'<small>'+(isCx(it.src,it.e)?'entfällt · ':'')+hm(it.e.start)+'–'+hm(it.e.end)+(showLoc?' · '+esc(it.e.loc):'')+'</small>':'')+'</button>';
     }).join('');
     var now='';
@@ -1171,6 +1183,8 @@ document.addEventListener('click',function(ev){
   if(t.closest('[data-close]')){var d=t.closest('dialog');if(d)d.close();return}
   var hp=t.closest('[data-hplus]');
   if(hp){S.hEnd=+hp.dataset.hplus>0?Math.min(24,lastH1+1):Math.max(20,Math.min(S.hEnd,lastH1)-1);save();render();return}
+  var wk=t.closest('[data-wk]');
+  if(wk){openWorkDlg(wk.dataset.wk);return}
   var e=t.closest('[data-ev]');
   if(e){showDetail(e.dataset.src,e.dataset.ev,e.dataset.od);return}
   if(t.closest('[data-edittt]')){var dsx=$('dSources');if(dsx.open)dsx.close();setTab('tt');return}
@@ -1675,13 +1689,14 @@ $('fWork').addEventListener('submit',function(ev){
     if(e){e.cat=$('wCat').value;e.start=start;e.end=end;e.note=$('wNoteIn').value.trim()}
   }else addEntry($('wCat').value,start,end,$('wNoteIn').value.trim());
   save();$('dWork').close();
-  S.wAnchor=new Date(p[0],p[1]-1,p[2]);renderWork();
+  S.wAnchor=new Date(p[0],p[1]-1,p[2]);if(S.tab==='cal')render();else renderWork();
 });
 $('wDel').onclick=function(){
   var we=S.work.entries.find(function(x){return x.id===wEdit});
   S.work.entries=S.work.entries.filter(function(x){return x.id!==wEdit});
-  save();$('dWork').close();renderWork();
-  if(we)toast('Eintrag gelöscht.',function(){S.work.entries.push(we);save();renderWork()});
+  var rr=function(){if(S.tab==='cal')render();else renderWork()};
+  save();$('dWork').close();rr();
+  if(we)toast('Eintrag gelöscht.',function(){S.work.entries.push(we);save();rr()});
 };
 
 $('viewWork').addEventListener('click',function(ev){
