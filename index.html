@@ -161,6 +161,12 @@ button{cursor:pointer}
 .stlbls span{flex:1;text-align:center;font-size:10px;color:var(--muted);min-width:0}
 .stnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .stnav b{font-size:16px;text-align:center}
+.crow.tap{cursor:pointer;min-height:44px}
+.crow.tap:active{background:var(--bg)}
+.stcatsel{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.stcatsel select{flex:1;min-height:44px;font:inherit;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);color:var(--ink)}
+.stent{display:grid;grid-template-columns:76px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.stent:last-child{border-bottom:0}
 .stfacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stfacts div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted)}
 .stfacts b{display:block;color:var(--ink);font-size:16px}
@@ -785,7 +791,7 @@ var HINTS={
 var NAMES={webuntis:'WebUntis',iserv:'IServ',google:'Google',icloud:'iCloud',ics:'Kalender',local:'Meine Termine',stundenplan:'Stundenplan'};
 var DEFCOL={webuntis:'#2F6FED',iserv:'#2E9E5B',google:'#D64550',icloud:'#8B5CF6',ics:'#E9742B'};
 var LS='lehrerkalender-v1';
-var APP_VERSION='2026-11-14 08:07';
+var APP_VERSION='2026-12-08 21:02';
 var S={reg:[],changes:{},shield:{idle:60,onReturn:false},trips:[],abs:[],encBackup:false,ob:{hide:false,goal:false},raster:false,tt:null,hidden:{},cancelled:{},hEnd:20,lastBackup:null,n:5,sources:[],anchor:new Date(),work:{entries:[],running:null,soll:41,autoUnt:true,cats:null},wAnchor:new Date(),tab:'cal'};
 var uid=0,lastH1=20,evEdit=null,reTarget=null;
 
@@ -1695,7 +1701,9 @@ $('viewWork').addEventListener('click',function(ev){
   if(t.closest('#wPrev')){S.wAnchor=addDays(wMon(),-7);renderWork();return}
   if(t.closest('#wNext')){S.wAnchor=addDays(wMon(),7);renderWork();return}
   if(t.closest('#wToday')){S.wAnchor=new Date();renderWork();return}
-  if(t.closest('#wStats')){stMode='week';stAnchor=new Date(wMon());renderStats();openDlg($('dStats'));return}
+  if(t.closest('#wStats')){stMode='week';stCat='';stAnchor=new Date(wMon());renderStats();openDlg($('dStats'));return}
+  var wc=t.closest('[data-wcat]');
+  if(wc){stMode='week';stCat=wc.dataset.wcat;stAnchor=new Date(wMon());renderStats();openDlg($('dStats'));return}
   if(t.closest('#wAbs')){openAbs();return}
   if(t.closest('#wReg')){openReg();return}
   if(t.closest('#wZk')){openSettings();setTimeout(function(){try{$('setZk').focus()}catch(e){}},60);return}
@@ -2103,15 +2111,15 @@ function catsParts(st){
   var top=cats.slice().sort(function(a,b){return st.per[b.id]-st.per[a.id]})[0];
   return {title:'Verteilung nach Kategorie',val:esc(top.name),sub:'',col:'var(--ink)',body:cats.map(function(c){
     var m=st.per[c.id];
-    return '<div class="crow" style="--c:'+c.color+'"><span class="nm"><i class="dot" style="--c:'+c.color+'"></i>'+esc(c.name)+'</span><span>'+(m<1?'unter 1 Min':hmm(m)+' Std')+'</span><div class="sh"><i style="width:'+(m/st.total*100)+'%"></i></div></div>';
-  }).join('')};
+    return '<div class="crow tap" role="button" tabindex="0" data-wcat="'+c.id+'" style="--c:'+c.color+'"><span class="nm"><i class="dot" style="--c:'+c.color+'"></i>'+esc(c.name)+'</span><span>'+(m<1?'unter 1 Min':hmm(m)+' Std')+' ›</span><div class="sh"><i style="width:'+(m/st.total*100)+'%"></i></div></div>';
+  }).join('')+'<p class="muted" style="margin:8px 0 0;font-size:12px">Tippe eine Tätigkeit für Woche, Monat und Einträge.</p>'};
 }
 function accRow(p){
   return '<details class="acc"><summary><span class="at">'+p.title+(p.sub?'<small style="color:'+p.col+'">'+p.sub+'</small>':'')+'</span><b style="color:'+p.col+'">'+p.val+'</b></summary><div class="accb">'+p.body+'</div></details>';
 }
 
 /* Statistik */
-var stMode='week',stAnchor=new Date();
+var stMode='week',stAnchor=new Date(),stCat='';
 function stRange(a,mode){
   if(mode==='week'){var m=monday(a);return {ds:m,de:addDays(m,7)}}
   var f=new Date(a.getFullYear(),a.getMonth(),1);return {ds:f,de:new Date(f.getFullYear(),f.getMonth()+1,1)};
@@ -2128,6 +2136,39 @@ function stCalc(r){
   return {n:n,per:per,perDay:perDay,total:total,wd:wd};
 }
 function fmtH(min){return min>0&&min<1?'unter 1 Min':hmm(min)+' Std'}
+function renderCatDetail(r,c){
+  var k=catOf(stCat),m=c.per[stCat]||0;
+  var pc=stCalc(stRange(stMode==='week'?addDays(r.ds,-7):new Date(r.ds.getFullYear(),r.ds.getMonth()-1,1),stMode)),pm=pc.per[stCat]||0;
+  var sel='<div class="stcatsel"><label for="stCatSel" class="muted">Tätigkeit</label><select id="stCatSel">'+S.work.cats.map(function(x){return '<option value="'+x.id+'"'+(x.id===stCat?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select></div>';
+  var h='<button type="button" class="lnk" id="stCatBack" style="margin:0 0 8px">‹ Alle Tätigkeiten</button>'+sel;
+  h+='<div class="wcard" style="margin:0"><div class="sumrow"><div><div class="sumbig" style="color:'+k.color+'">'+(m?fmtH(m):'0:00 Std')+'</div><div class="muted">'+esc(k.name)+(c.total?' · '+Math.round(m/c.total*100)+' % der erfassten Zeit':'')+'</div></div></div>'+
+    '<p class="muted" style="margin:8px 0 0">'+(pm?(stMode==='week'?'Vorwoche: ':'Vormonat: ')+fmtH(pm)+' ('+(m>=pm?'+':'−')+hmm(Math.abs(m-pm))+')':(stMode==='week'?'Keine Zeit in der Vorwoche.':'Keine Zeit im Vormonat.'))+'</p></div>';
+  var dsum=c.perDay.map(function(d){return d[stCat]||0});
+  if(m){
+    var maxD=Math.max(60,Math.max.apply(null,dsum));
+    h+='<div class="wcard" style="margin:0"><b style="font-size:14px">Pro Tag</b><div class="stbars">'+dsum.map(function(v){
+      return '<div class="stbar" title="'+hmm(v)+' Std">'+(stMode==='week'&&v?'<span class="muted" style="font-size:11px">'+hmm(v)+'</span>':'')+'<div class="stk">'+(v?'<span style="display:block;height:'+Math.max(2,v/maxD*90)+'px;background:'+k.color+'"></span>':'')+'</div></div>';
+    }).join('')+'</div><div class="stlbls">'+dsum.map(function(v,i){
+      var dt=addDays(r.ds,i),lab=stMode==='week'?DAYN[i]:((dt.getDate()===1||dt.getDate()%5===0)?dt.getDate():'');
+      return '<span>'+lab+'</span>';
+    }).join('')+'</div></div>';
+    if(stMode==='month'){
+      var wk={},order=[];
+      dsum.forEach(function(v,i){var mo=monday(addDays(r.ds,i)).getTime();if(!(mo in wk)){wk[mo]=0;order.push(mo)}wk[mo]+=v});
+      var mxw=Math.max.apply(null,order.map(function(o){return wk[o]}));
+      h+='<div class="wcard" style="margin:0"><b style="font-size:14px">Pro Woche</b>'+order.map(function(o){
+        var d0=new Date(o);
+        return '<div class="crow" style="--c:'+k.color+'"><span class="nm">KW '+isoWeek(d0).w+' <span class="muted">('+fmtShort(d0)+')</span></span><span>'+(wk[o]?fmtH(wk[o]):'–')+'</span><div class="sh"><i style="width:'+(mxw?wk[o]/mxw*100:0)+'%"></i></div></div>';
+      }).join('')+'</div>';
+    }
+    var list=S.work.entries.concat(autoEntries(r.ds.getTime(),r.de.getTime())).filter(function(e){return e.cat===stCat&&e.start>=r.ds.getTime()&&e.start<r.de.getTime()}).sort(function(a,b){return a.start-b.start});
+    h+='<div class="wcard" style="margin:0"><b style="font-size:14px">Einträge ('+list.length+')</b>'+list.map(function(e){
+      var d=new Date(e.start);
+      return '<div class="stent"><span class="muted">'+DAYN[(d.getDay()+6)%7]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.</span><span>'+hm(e.start)+'–'+hm(e.end)+(e.note?' · '+esc(e.note):'')+'</span><b>'+fmtM((e.end-e.start)/60000)+'</b></div>';
+    }).join('')+'</div>';
+  }else h+='<p class="muted">Keine Zeit für diese Tätigkeit in diesem Zeitraum.</p>';
+  $('stBody').innerHTML=h;
+}
 function renderStats(){
   var r=stRange(stAnchor,stMode),c=stCalc(r);
   var prevA=stMode==='week'?addDays(r.ds,-7):new Date(r.ds.getFullYear(),r.ds.getMonth()-1,1);
@@ -2139,6 +2180,7 @@ function renderStats(){
   var dsum=c.perDay.map(function(d){return Object.keys(d).reduce(function(a,k){return a+d[k]},0)});
   var daysWith=dsum.filter(function(x){return x>0}).length;
   var h='';
+  if(stCat){renderCatDetail(r,c);return}
   if(!c.total){
     h='<p class="muted">Keine Zeiten in diesem Zeitraum.</p>';
     $('stBody').innerHTML=h;return;
@@ -2160,8 +2202,8 @@ function renderStats(){
   var cats=S.work.cats.filter(function(k){return c.per[k.id]}).sort(function(a,b){return c.per[b.id]-c.per[a.id]});
   h+='<div class="wcard" style="margin:0"><b style="font-size:14px">Nach Kategorie</b>'+cats.map(function(k){
     var m=c.per[k.id],p=m/c.total*100;
-    return '<div class="crow" style="--c:'+k.color+'"><span class="nm"><i class="dot" style="--c:'+k.color+'"></i>'+esc(k.name)+'</span><span>'+fmtH(m)+' · '+Math.round(p)+' %</span><div class="sh"><i style="width:'+p+'%"></i></div></div>';
-  }).join('')+'</div>';
+    return '<div class="crow tap" role="button" tabindex="0" data-stcat="'+k.id+'" style="--c:'+k.color+'"><span class="nm"><i class="dot" style="--c:'+k.color+'"></i>'+esc(k.name)+'</span><span>'+fmtH(m)+' · '+Math.round(p)+' % ›</span><div class="sh"><i style="width:'+p+'%"></i></div></div>';
+  }).join('')+'<p class="muted" style="margin:8px 0 0;font-size:12px">Tippe eine Tätigkeit für Details.</p></div>';
   // Kennzahlen
   var mx=0,mi=0;dsum.forEach(function(x,i){if(x>mx){mx=x;mi=i}});
   var md=addDays(r.ds,mi);
@@ -2171,7 +2213,12 @@ function renderStats(){
     (S.work.running?'<p class="muted" style="margin:0">Der laufende Timer ist noch nicht enthalten.</p>':'');
   $('stBody').innerHTML=h;
 }
+$('dStats').addEventListener('change',function(ev){if(ev.target.id==='stCatSel'){stCat=ev.target.value;renderStats()}});
+$('dStats').addEventListener('keydown',function(ev){var r=ev.target.closest&&ev.target.closest('[data-stcat]');if(r&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();stCat=r.dataset.stcat;renderStats()}});
 $('dStats').addEventListener('click',function(ev){
+  var sc=ev.target.closest('[data-stcat]');
+  if(sc){stCat=sc.dataset.stcat;renderStats();return}
+  if(ev.target.closest('#stCatBack')){stCat='';renderStats();return}
   var b=ev.target.closest('[data-stmode]');
   if(b){stMode=b.dataset.stmode;renderStats();return}
   if(ev.target.closest('#stPrev')){stAnchor=stMode==='week'?addDays(stRange(stAnchor,'week').ds,-7):new Date(stAnchor.getFullYear(),stAnchor.getMonth()-1,1);renderStats();return}
