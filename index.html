@@ -793,7 +793,7 @@ var HINTS={
 var NAMES={webuntis:'WebUntis',iserv:'IServ',google:'Google',icloud:'iCloud',ics:'Kalender',local:'Meine Termine',stundenplan:'Stundenplan'};
 var DEFCOL={webuntis:'#2F6FED',iserv:'#2E9E5B',google:'#D64550',icloud:'#8B5CF6',ics:'#E9742B'};
 var LS='lehrerkalender-v1';
-var APP_VERSION='2026-12-08 21:21';
+var APP_VERSION='2026-12-08 21:55';
 var S={reg:[],changes:{},shield:{idle:60,onReturn:false},trips:[],abs:[],encBackup:false,ob:{hide:false,goal:false},raster:false,tt:null,hidden:{},cancelled:{},hEnd:20,lastBackup:null,n:5,sources:[],anchor:new Date(),work:{entries:[],running:null,soll:41,autoUnt:true,cats:null},wAnchor:new Date(),tab:'cal'};
 var uid=0,lastH1=20,evEdit=null,reTarget=null;
 
@@ -1609,7 +1609,7 @@ function renderWork(){
   h+='<div class="wcard"><div class="cats">'+visCats().map(function(c){
     return '<button type="button" class="cat" data-cat="'+c.id+'" aria-pressed="'+(!!r&&c.id===r.cat)+'" style="--c:'+c.color+'"><i class="dot" style="--c:'+c.color+'"></i>'+esc(c.name)+'</button>';
   }).join('')+'</div>'+
-    '<p class="muted" style="margin:10px 0 0">'+(r?'Läuft: '+esc(catOf(r.cat).name)+'. Tippe die Kategorie oder „Stopp“ zum Beenden.':'Tippe auf eine Kategorie, um die Zeit sofort zu starten.')+' <button type="button" class="lnk" id="wCats">Kategorien bearbeiten</button></p>'+
+    '<p class="muted" style="margin:10px 0 0">'+(r?'Läuft: '+esc(catOf(r.cat).name)+'. Tippe die Kategorie oder „Stopp“ zum Beenden.':'Tippe auf eine Kategorie, um die Zeit sofort zu starten.')+'</p>'+
     '<div class="timerrow"><div class="big" id="bigT">'+(r?hms((Date.now()-r.start)/1000):'0:00:00')+'</div>'+
     (r?'<input class="wnote" id="wNoteRun" type="text" placeholder="Notiz (optional)" value="'+esc(r.note||'')+'">':'<input class="wnote" id="wNote" type="text" placeholder="Notiz (optional)" value="'+esc(wNoteVal)+'">')+
     (r?'<button class="btn primary go stop" id="wGo">Stopp</button>':'')+'</div></div>';
@@ -1619,24 +1619,19 @@ function renderWork(){
   var dsum=st.days.map(function(d){return Object.keys(d).reduce(function(a,k){return a+d[k]},0)});
   var maxD=Math.max(480,Math.max.apply(null,dsum));
   h+='<div class="wcard"><div class="sumrow"><div><div class="sumbig">'+(st.total>0&&st.total<1?'unter 1 Min':hmm(st.total)+' Std')+'</div>'+
-    '<div class="muted">Ziel <b style="color:var(--ink)">'+hmm(soll)+' Std</b>'+(Math.abs(soll-base)>1?' (statt '+hmm(base)+')':'')+' · <button type="button" class="lnk" id="wSet">Einstellungen</button></div>'+(Math.abs(soll-base)>1?'<div class="muted" style="font-size:12px">Feiertage, Ferien oder Abwesenheit sind abgezogen.</div>':'')+'</div>'+
+    '<div class="muted">Ziel <b style="color:var(--ink)">'+hmm(soll)+' Std</b>'+(Math.abs(soll-base)>1?' (statt '+hmm(base)+')':'')+' </div>'+(Math.abs(soll-base)>1?'<div class="muted" style="font-size:12px">Feiertage, Ferien oder Abwesenheit sind abgezogen.</div>':'')+'</div>'+
     '<div class="muted">'+(diff>=0?'Noch '+hmm(diff)+' Std offen':'Ziel um '+hmm(-diff)+' Std überschritten')+'</div></div>'+
     '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="bars">'+st.days.map(function(d,i){
-      var isT=addDays(mon,i).getTime()===todayMs;
-      var stack=S.work.cats.filter(function(c){return d[c.id]}).map(function(c){return '<span style="display:block;height:'+Math.max(2,d[c.id]/maxD*110)+'px;background:'+c.color+'"></span>'}).join('');
-      return '<div class="bcol"><span>'+(dsum[i]?fmtM(dsum[i]):'')+'</span><div class="barzone"><div class="stack">'+stack+'</div></div><b'+(isT?' class="t"':'')+'>'+DAYN[i]+'</b></div>';
-    }).join('')+'</div><div style="margin-top:10px"><button class="btn sm" type="button" id="wStats">Statistik und Export</button></div></div>';
+    '</div>';
 
   var accRows=[];
-  if(mon.getTime()>=monday(new Date()).getTime())accRows.push(accRow(forecastParts(mon)));
-  accRows.push(accRow(zkParts()));
+  if(zkCalc())accRows.push(accRow(zkParts()));
   var cp=catsParts(st);if(cp)accRows.push(accRow(cp));
-  h+='<div class="wcard acccard">'+accRows.join('')+'</div>';
+  if(accRows.length)h+='<div class="wcard acccard">'+accRows.join('')+'</div>';
 
   // Einträge
   var hasU=S.sources.some(function(x){return x.type==='webuntis'})||ttAnyLessons();
-  h+='<div class="wcard"><div class="wacts"><button class="btn primary sm" id="wAdd">+ Zeit nachtragen</button><button class="btn sm" id="wAbs">Abwesenheit</button><button class="btn sm" id="wReg">Regelmäßig</button></div>'+
+  h+='<div class="wcard"><div class="wacts"><button class="btn primary sm" id="wAdd">+ Zeit nachtragen</button><button class="btn sm" type="button" id="wStats">Statistik und Export</button></div>'+
     (hasU?'':'<p class="muted" style="margin:0 0 6px">Noch kein Stundenplan vorhanden. Trage ihn über „+ Kalender“ und „Stundenplan bearbeiten“ ein.</p>');
   if(!st.list.length){
     h+='<p class="muted" style="margin:6px 0 0">Noch keine Zeiten in dieser Woche. Starte den Timer oder trage Zeiten nach.</p>';
